@@ -1,0 +1,92 @@
+/*{
+	"type": "action",
+	"targets": ["omnifocus"],
+	"author": "Andy Johansson",
+	"identifier": "com.andyjohansson.addtonavigation",
+	"version": "1.0",
+	"description": "Add selected project(s) to Navigation with Backlog tag",
+	"label": "Add to Navigation",
+	"shortLabel": "Add to Navigation",
+	"image": "plus.rectangle.on.folder.fill"
+}*/
+(() => {
+	const action = new PlugIn.Action(async function(selection, sender) {
+		try {
+			// Get selected projects
+			const projects = selection.projects;
+
+			if (projects.length === 0) {
+				new Alert("No Selection", "Please select one or more projects.").show();
+				return;
+			}
+
+			// Find Navigation project
+			let navigationProject = null;
+			flattenedProjects.forEach(project => {
+				if (project.name === "Navigation") {
+					navigationProject = project;
+				}
+			});
+
+			if (!navigationProject) {
+				new Alert("Navigation Not Found", "Please create a project named 'Navigation' first.").show();
+				return;
+			}
+
+			// Find Backlog tag
+			let backlogTag = null;
+			flattenedTags.forEach(tag => {
+				if (tag.name === "Backlog") {
+					backlogTag = tag;
+				}
+			});
+
+			// Process each selected project
+			let successCount = 0;
+
+			projects.forEach(project => {
+				// Create representative task
+				const task = new Task(project.name, navigationProject);
+
+				// Add link back to original project
+				task.note = `omnifocus:///task/${project.id.primaryKey}`;
+
+				// Add Backlog tag if found
+				if (backlogTag) {
+					task.addTag(backlogTag);
+				}
+
+				successCount++;
+			});
+
+			// Show success message
+			if (successCount === 1) {
+				new Alert("Success", "Added 1 project to Navigation").show();
+			} else {
+				new Alert("Success", `Added ${successCount} projects to Navigation`).show();
+			}
+
+			// Open Navigation perspective
+			const navigationPerspective = Perspective.BuiltIn.all.find(p => p.name === "Navigation");
+			if (navigationPerspective) {
+				document.windows[0].perspective = navigationPerspective;
+			} else {
+				// Try custom perspectives
+				const customPerspective = Perspective.Custom.all.find(p => p.name === "Navigation");
+				if (customPerspective) {
+					document.windows[0].perspective = customPerspective;
+				}
+			}
+
+		} catch(error) {
+			new Alert("Error", error.message).show();
+		}
+	});
+
+	action.validate = function(selection, sender) {
+		// Enable action only when projects are selected
+		return (selection.projects.length > 0);
+	};
+
+	return action;
+})();
